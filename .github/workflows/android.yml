@@ -49,4 +49,4 @@ jobs:
         with:
           name: nfc-doc-lab-debug-apk
           path: android_app/**/build/outputs/apk/debug/*.apk
-          if-no-files-found: ignore
+          if-no-files-found: error
