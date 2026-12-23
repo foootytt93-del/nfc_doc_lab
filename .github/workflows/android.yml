@@ -28,10 +28,19 @@ jobs:
           rustc --version
 
       - name: Build libmrz_core.so for arm64-v8a
-        working-directory: core_rs
         run: |
-          rustup target add aarch64-linux-android || true
-          cargo build --release --target aarch64-linux-android || true
+          set -euo pipefail
+          NDK_DIR=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/ndk" -maxdepth 1 -mindepth 1 | sort -V | tail -n 1)
+          echo "Using NDK: $NDK_DIR"
+          TOOLCHAIN="$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$TOOLCHAIN/aarch64-linux-android24-clang"
+          export CC_aarch64_linux_android="$TOOLCHAIN/aarch64-linux-android24-clang"
+          export AR_aarch64_linux_android="$TOOLCHAIN/llvm-ar"
+          rustup target add aarch64-linux-android
+          cargo build --manifest-path core_rs/Cargo.toml --release --target aarch64-linux-android
+          mkdir -p android_app/app/src/main/jniLibs/arm64-v8a
+          cp core_rs/target/aarch64-linux-android/release/libmrz_core.so android_app/app/src/main/jniLibs/arm64-v8a/
+          ls -la android_app/app/src/main/jniLibs/arm64-v8a/libmrz_core.so
 
       - name: Assemble debug APK
         run: |
