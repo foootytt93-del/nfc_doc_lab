@@ -1,9 +1,9 @@
 name: Build NFC Doc Lab APK
 
 on:
-  workflow_dispatch:
   push:
-    branches: [ main, dev ]
+    branches: [ main ]
+  workflow_dispatch:
 
 jobs:
   build:
@@ -16,51 +16,32 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Check Android SDK
-        run: |
-          echo "ANDROID_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          ls -la "${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+      - uses: android-actions/setup-android@v3
 
-      - name: Check Rust core
-        working-directory: core_rs
-        run: |
-          cargo --version
-          rustc --version
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
 
-      - name: Build libmrz_core.so for arm64-v8a
+      - name: Build Rust core and Android APK
         run: |
           set -euo pipefail
-          NDK_DIR=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/ndk" -maxdepth 1 -mindepth 1 | sort -V | tail -n 1)
-          echo "Using NDK: $NDK_DIR"
-          TOOLCHAIN="$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          NDK_ROOT=$(find "$ANDROID_HOME/ndk" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -n 1)
+          TOOLCHAIN="$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin"
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$TOOLCHAIN/aarch64-linux-android24-clang"
           export CC_aarch64_linux_android="$TOOLCHAIN/aarch64-linux-android24-clang"
           export AR_aarch64_linux_android="$TOOLCHAIN/llvm-ar"
-          rustup target add aarch64-linux-android
-          NDK_BIN=$(find "$ANDROID_HOME/ndk" -path '*/toolchains/llvm/prebuilt/*/bin' -type d 2>/dev/null | head -n 1)
-          echo "NDK_BIN=$NDK_BIN"
-          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$NDK_BIN/aarch64-linux-android24-clang"
-          export CC_aarch64_linux_android="$NDK_BIN/aarch64-linux-android24-clang"
-          export AR_aarch64_linux_android="$NDK_BIN/llvm-ar"
-          RUSTFLAGS="$RUSTFLAGS -Awarnings" cargo build --manifest-path core_rs/Cargo.toml --release --target aarch64-linux-android --features jni --locked 2>&1 || cargo build --manifest-path core_rs/Cargo.toml --release --target aarch64-linux-android --features jni 2>&1
+          export RUSTFLAGS="-Awarnings"
+
+          cargo build --manifest-path core_rs/Cargo.toml --release --target aarch64-linux-android --features jni
           mkdir -p android_app/app/src/main/jniLibs/arm64-v8a
           cp core_rs/target/aarch64-linux-android/release/libmrz_core.so android_app/app/src/main/jniLibs/arm64-v8a/
           ls -la android_app/app/src/main/jniLibs/arm64-v8a/libmrz_core.so
 
-      - name: Assemble debug APK
-        run: |
-          if [ -f android_app/gradlew ]; then
-            chmod +x android_app/gradlew
-            (cd android_app && ./gradlew assembleDebug)
-          else
-            echo "No gradlew in android_app"
-            ls -la android_app
-          fi
+          cd android_app
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
 
-      - name: Upload APK artifact
-        if: always()
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: nfc-doc-lab-debug-apk
-          path: android_app/**/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
+          path: android_app/app/build/outputs/apk/debug/app-debug.apk
