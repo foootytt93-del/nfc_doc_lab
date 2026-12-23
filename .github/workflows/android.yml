@@ -44,7 +44,11 @@ jobs:
 
           cd android_app
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleDebug --no-daemon --console=plain || {
+            echo "=== KOTLIN/GRADLE ERRORS ==="
+            grep -rnE "e: |error:|FAILURE:|Caused by:" app/build/ app/src/ 2>/dev/null | tail -n 40 || true
+            exit 1
+          }
 
       - uses: actions/upload-artifact@v4
         with:
