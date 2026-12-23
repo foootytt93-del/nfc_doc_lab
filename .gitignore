@@ -1,0 +1,7 @@
+target/
+**/target/
+.gradle/
+**/build/
+*.iml
+local.properties
+*.jar

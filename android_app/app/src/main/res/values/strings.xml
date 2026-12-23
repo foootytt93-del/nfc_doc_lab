@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">NFC Doc Lab</string>
+    <string name="scan_prompt">Hold document near NFC antenna</string>
+    <string name="chip_disconnected">Chip session closed</string>
+</resources>

@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Лаборатория NFC-документов</string>
+    <string name="scan_prompt">Поднесите документ к антенне NFC</string>
+    <string name="mrz_valid">Контрольная сумма MRZ верна</string>
+    <string name="mrz_invalid">Контрольная сумма MRZ неверна</string>
+    <string name="chip_disconnected">Сессия чипа закрыта</string>
+</resources>

@@ -1,0 +1,36 @@
+name: Build NFC Doc Lab APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "core_rs/**"
+      - "android_app/**"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - name: Build libmrz_core.so for arm64-v8a
+        env:
+          CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER: ${{ env.ANDROID_NDK_ROOT }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang
+        run: |
+          cargo build --manifest-path core_rs/Cargo.toml --release --target aarch64-linux-android
+          mkdir -p android_app/app/src/main/jniLibs/arm64-v8a
+          cp core_rs/target/aarch64-linux-android/release/libmrz_core.so android_app/app/src/main/jniLibs/arm64-v8a/
+      - name: Assemble debug APK
+        working-directory: android_app
+        run: gradle assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nfc-doc-lab-debug-apk
+          path: android_app/app/build/outputs/apk/debug/*.apk

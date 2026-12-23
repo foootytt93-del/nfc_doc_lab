@@ -1,0 +1,14 @@
+[package]
+name = "mrz_core"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+jni = { version = "0.21", default-features = false, optional = true }
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+
+[features]
+default = []
+jni = ["dep:jni"]

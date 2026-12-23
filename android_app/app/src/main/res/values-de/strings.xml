@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">NFC Dokument-Labor</string>
+    <string name="scan_prompt">Dokument an die NFC-Antenne halten</string>
+    <string name="mrz_valid">MRZ-Prüfziffer gültig</string>
+    <string name="mrz_invalid">MRZ-Prüfziffer ungültig</string>
+    <string name="chip_disconnected">Chip-Sitzung beendet</string>
+</resources>
