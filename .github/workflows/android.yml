@@ -9,67 +9,44 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Check repo layout
-        run: |
-          pwd
-          ls -la
-          find . -maxdepth 3 -not -path '*/.*'
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK & NDK
-        uses: android-actions/setup-android@v3
-        continue-on-error: true
-        id: setup_android
+      - uses: android-actions/setup-android@v3
 
-      - name: Install Rust target
-        run: |
-          rustup toolchain list
-          rustup target add aarch64-linux-android || true
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
 
-      - name: Build Rust & APK
+      - name: Build native core and APK
+        shell: bash
         run: |
-          set -x
+          set -euo pipefail
           SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
-          echo "SDK_DIR=$SDK_DIR"
-          ls -la "$SDK_DIR" "$SDK_DIR/ndk" 2>/dev/null || true
+          NDK_BIN=$(find "$SDK_DIR/ndk" -path '*/toolchains/llvm/prebuilt/linux-x86_64/bin' -type d 2>/dev/null | sort -V | tail -n 1)
+          LINKER=$(ls "$NDK_BIN"/aarch64-linux-android*-clang 2>/dev/null | grep -v '\.cmd$' | sort -V | tail -n 1)
 
-          NDK_BIN=$(find "$SDK_DIR" -path '*/toolchains/llvm/prebuilt/linux-x86_64/bin' -type d 2>/dev/null | sort -V | tail -n 1 || true)
-          echo "NDK_BIN=$NDK_BIN"
-          if [ -n "$NDK_BIN" ]; then
-            LINKER=$(ls "$NDK_BIN"/aarch64-linux-android*-clang 2>/dev/null | grep -v '\.cmd$' | sort -V | tail -n 1 || true)
-            echo "LINKER=$LINKER"
-            if [ -n "$LINKER" ]; then
-              export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$LINKER"
-              export CC_aarch64_linux_android="$LINKER"
-              export AR_aarch64_linux_android="$NDK_BIN/llvm-ar"
-            fi
-          fi
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$LINKER"
+          export CC_aarch64_linux_android="$LINKER"
+          export AR_aarch64_linux_android="$NDK_BIN/llvm-ar"
+          export RUSTFLAGS="-Awarnings"
 
-          if [ -f core_rs/Cargo.toml ]; then
-            cargo build --manifest-path core_rs/Cargo.toml --release --target aarch64-linux-android --features jni || cargo build --manifest-path core_rs/Cargo.toml --release || true
-          fi
+          cargo build --manifest-path core_rs/Cargo.toml --release --target aarch64-linux-android --features jni
 
-          if [ -d android_app ]; then
-            mkdir -p android_app/app/src/main/jniLibs/arm64-v8a
-            if [ -f core_rs/target/aarch64-linux-android/release/libmrz_core.so ]; then
-              cp core_rs/target/aarch64-linux-android/release/libmrz_core.so android_app/app/src/main/jniLibs/arm64-v8a/
-            fi
-            cd android_app
-            chmod +x gradlew
-            ./gradlew assembleDebug --no-daemon --stacktrace
-          fi
+          JNI_DIR="android_app/app/src/main/jniLibs/arm64-v8a"
+          mkdir -p "$JNI_DIR"
+          cp "core_rs/target/aarch64-linux-android/release/libmrz_core.so" "$JNI_DIR/"
+          test -s "$JNI_DIR/libmrz_core.so"
 
-      - name: Upload APK
-        if: success()
-        uses: actions/upload-artifact@v4
+          cd android_app
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
         with:
           name: nfc-doc-lab-debug-apk
           path: android_app/app/build/outputs/apk/debug/app-debug.apk
