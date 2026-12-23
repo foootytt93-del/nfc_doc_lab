@@ -22,24 +22,47 @@ jobs:
         with:
           targets: aarch64-linux-android
 
-      - name: Build Rust core and Android APK
+      - name: Build native lib and APK
+        shell: bash
         run: |
-          set -euo pipefail
-          NDK_ROOT=$(find "$ANDROID_HOME/ndk" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -n 1)
-          TOOLCHAIN="$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$TOOLCHAIN/aarch64-linux-android24-clang"
-          export CC_aarch64_linux_android="$TOOLCHAIN/aarch64-linux-android24-clang"
-          export AR_aarch64_linux_android="$TOOLCHAIN/llvm-ar"
-          export RUSTFLAGS="-Awarnings"
+          set -e
+          rustc -Vv
+          cargo --version
+
+          NDK_DIR=""
+          for d in "${ANDROID_NDK_HOME:-}" "${ANDROID_NDK_ROOT:-}" "${ANDROID_HOME:-}/ndk" "${ANDROID_SDK_ROOT:-}/ndk" /usr/local/lib/android/sdk/ndk; do
+            if [ -n "$d" ] && [ -d "$d" ]; then
+              if [ -d "$d/toolchains/llvm/prebuilt/linux-x86_64/bin" ]; then
+                NDK_DIR="$d"
+                break
+              fi
+              LATEST=$(find "$d" -maxdepth 1 -mindepth 1 -type d 2>/dev/null | sort -V | tail -n 1 || true)
+              if [ -n "$LATEST" ] && [ -d "$LATEST/toolchains/llvm/prebuilt/linux-x86_64/bin" ]; then
+                NDK_DIR="$LATEST"
+                break
+              fi
+            fi
+          done
+
+          echo "NDK_DIR=$NDK_DIR"
+          test -n "$NDK_DIR"
+
+          BIN="$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          LINKER=$(ls "$BIN"/aarch64-linux-android*-clang 2>/dev/null | grep -v '\.cmd$' | sort -V | tail -n 1 || true)
+          echo "LINKER=$LINKER"
+          test -n "$LINKER"
+
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$LINKER"
+          export CC_aarch64_linux_android="$LINKER"
+          export AR_aarch64_linux_android="$BIN/llvm-ar"
 
           cargo build --manifest-path core_rs/Cargo.toml --release --target aarch64-linux-android --features jni
           mkdir -p android_app/app/src/main/jniLibs/arm64-v8a
           cp core_rs/target/aarch64-linux-android/release/libmrz_core.so android_app/app/src/main/jniLibs/arm64-v8a/
-          ls -la android_app/app/src/main/jniLibs/arm64-v8a/libmrz_core.so
 
           cd android_app
           chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+          ./gradlew assembleDebug --no-daemon
 
       - uses: actions/upload-artifact@v4
         with:
