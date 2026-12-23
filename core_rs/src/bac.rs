@@ -66,8 +66,7 @@ pub fn sha1(data: &[u8]) -> [u8; 20] {
 
 fn adjust_des_parity(key: &mut [u8]) {
     for b in key.iter_mut() {
-        let parity_ones = b.count_ones() % 2;
-        if parity_ones == 0 {
+        if (b.count_ones() % 2) == 0 {
             *b ^= 0x01;
         }
     }
@@ -104,7 +103,6 @@ mod tests {
 
     #[test]
     fn test_icao_bac_key_derivation_vector() {
-        // Официальный пример MRZ_info из ICAO 9303 Part 11 Appendix D
         let mrz_info = "L898902C<369080619406236";
         let (k_enc, k_mac) = derive_bac_keys(mrz_info);
         assert_eq!(bytes_to_hex_upper(&k_enc), "AB94FDECF2674FDFB9B391F85D7F76F2");
