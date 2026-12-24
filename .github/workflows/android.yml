@@ -46,7 +46,7 @@ jobs:
           export AR_aarch64_linux_android="$NDK_BIN/llvm-ar"
           export RUSTFLAGS="-Awarnings"
 
-          cargo build --manifest-path core_rs/Cargo.toml --release --target aarch64-linux-android --features jni
+          cargo build -vv --manifest-path core_rs/Cargo.toml --release --target aarch64-linux-android --features jni
 
           JNI_DIR="android_app/app/src/main/jniLibs/arm64-v8a"
           mkdir -p "$JNI_DIR"
