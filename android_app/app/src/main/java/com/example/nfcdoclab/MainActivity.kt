@@ -18,6 +18,9 @@ import androidx.appcompat.app.AppCompatActivity
 class MainActivity : AppCompatActivity() {
 
     private external fun checkTd3Native(line2: String): Int
+    private external fun checkTd1Native(line3: String): Int
+    private external fun checkTd2Native(line2: String): Int
+    private external fun parseTd3Native(line2: String): String
 
     private var nativeLoaded = false
     private var activeSection = "passport"
@@ -54,7 +57,6 @@ class MainActivity : AppCompatActivity() {
         }
         root.addView(container)
 
-        // Заголовок
         container.addView(TextView(this).apply {
             text = "NFC Doc Lab"
             textSize = 24f
@@ -76,7 +78,6 @@ class MainActivity : AppCompatActivity() {
         }
         container.addView(statusBanner)
 
-        // Кнопки разделов (Паспорт / ВНЖ / Водительское удостоверение)
         val navRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -98,11 +99,9 @@ class MainActivity : AppCompatActivity() {
         navRow.addView(btnDl)
         container.addView(navRow)
 
-        // Раздел 1: Паспорт (TD3)
         passportPanel = buildPassportPanel()
         container.addView(passportPanel)
 
-        // Раздел 2: ВНЖ
         rpPanel = buildDocumentPanel(
             title = "Вид на жительство (ВНЖ)",
             accent = "#A78BFA",
@@ -113,7 +112,6 @@ class MainActivity : AppCompatActivity() {
         )
         container.addView(rpPanel)
 
-        // Раздел 3: Водительское удостоверение
         dlPanel = buildDocumentPanel(
             title = "Водительское удостоверение",
             accent = "#F59E0B",
@@ -130,7 +128,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun buildPassportPanel(): LinearLayout {
         val box = panelContainer("#38BDF8")
-
         box.addView(sectionTitle("Паспорт (TD3 / MRZ)", "#38BDF8"))
 
         val mrzInput = EditText(this).apply {
@@ -159,6 +156,18 @@ class MainActivity : AppCompatActivity() {
         }
         box.addView(resultText)
 
+        val parsedText = TextView(this).apply {
+            text = ""
+            textSize = 13f
+            setTextColor(Color.parseColor("#E2E8F0"))
+            val lp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
+            layoutParams = lp
+        }
+        box.addView(parsedText)
+
         val checkBtn = actionButton("Проверить TD3 и сохранить", "#0284C7") {
             val line2 = mrzInput.text.toString().trim().uppercase()
             prefs.edit()
@@ -183,9 +192,16 @@ class MainActivity : AppCompatActivity() {
             if (code == 0) {
                 resultText.setTextColor(Color.parseColor("#4ADE80"))
                 resultText.text = "Проверка пройдена (код 0) • сохранено"
+                try {
+                    val json = parseTd3Native(line2)
+                    parsedText.text = "Разбор: $json"
+                } catch (_: Throwable) {
+                    parsedText.text = ""
+                }
             } else {
                 resultText.setTextColor(Color.parseColor("#FBBF24"))
                 resultText.text = "Проверка вернула код $code • сохранено"
+                parsedText.text = ""
             }
         }
         box.addView(checkBtn)
