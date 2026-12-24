@@ -27,35 +27,39 @@ jobs:
           SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
           export ANDROID_HOME="$SDK_DIR"
           export ANDROID_SDK_ROOT="$SDK_DIR"
-          test -d "$SDK_DIR"
+          echo "SDK_DIR=$SDK_DIR"
+          ls -la "$SDK_DIR" || true
+          ls -la "$SDK_DIR/ndk" 2>/dev/null || true
 
           NDK_BIN=$(find "$SDK_DIR/ndk" -path '*/toolchains/llvm/prebuilt/linux-x86_64/bin' -type d 2>/dev/null | sort -V | tail -n 1 || true)
           if [ -z "$NDK_BIN" ]; then
             SDKMANAGER=$(find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -V | tail -n 1 || true)
+            echo "SDKMANAGER=$SDKMANAGER"
             test -n "$SDKMANAGER"
-            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" "ndk;26.3.11579264" >/dev/null
+            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" "ndk;26.3.11579264"
             NDK_BIN=$(find "$SDK_DIR/ndk" -path '*/toolchains/llvm/prebuilt/linux-x86_64/bin' -type d 2>/dev/null | sort -V | tail -n 1)
           fi
 
           LINKER=$(ls "$NDK_BIN"/aarch64-linux-android*-clang 2>/dev/null | grep -v '\.cmd$' | sort -V | tail -n 1)
-          echo "SDK_DIR=$SDK_DIR"
+          echo "NDK_BIN=$NDK_BIN"
           echo "LINKER=$LINKER"
+          test -x "$LINKER"
 
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$LINKER"
           export CC_aarch64_linux_android="$LINKER"
           export AR_aarch64_linux_android="$NDK_BIN/llvm-ar"
           export RUSTFLAGS="-Awarnings"
 
-          cargo build -vv --manifest-path core_rs/Cargo.toml --release --target aarch64-linux-android --features jni
+          cargo build --manifest-path core_rs/Cargo.toml --lib --release --target aarch64-linux-android --features jni
 
           JNI_DIR="android_app/app/src/main/jniLibs/arm64-v8a"
           mkdir -p "$JNI_DIR"
           cp "core_rs/target/aarch64-linux-android/release/libmrz_core.so" "$JNI_DIR/"
-          test -s "$JNI_DIR/libmrz_core.so"
+          ls -lh "$JNI_DIR/libmrz_core.so"
 
           cd android_app
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          ./gradlew assembleDebug --no-daemon --console=plain
 
       - uses: actions/upload-artifact@v4
         with:
