@@ -338,7 +338,7 @@ class MainActivity : AppCompatActivity() {
         GradientDrawable().apply {
             setColor(Color.parseColor(fillHex))
             setStroke(dp(1), Color.parseColor(strokeHex))
-            cornerRadius = dp(radiusDp).toFloat()
+            cornerRadius = dp(radiusDp.toInt()).toFloat()
         }
 
     private fun spacer(widthPx: Int): View = View(this).apply {
