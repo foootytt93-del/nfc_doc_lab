@@ -32,11 +32,13 @@ pub fn validate_td3_line2(line2: &str) -> i32 {
     let exp = &s[21..27];
     let exp_chk = b[27] as char;
     let opt = &s[28..42];
+    let opt_chk = b[42] as char;
     let comp_chk = b[43] as char;
     if check_digit(doc) != Some(doc_chk) { return -3; }
     if check_digit(birth) != Some(birth_chk) { return -4; }
     if check_digit(exp) != Some(exp_chk) { return -5; }
-    let comp = format!("{doc}{doc_chk}{birth}{birth_chk}{exp}{exp_chk}{opt}");
+    if check_digit(opt) != Some(opt_chk) { return -7; }
+    let comp = format!("{doc}{doc_chk}{birth}{birth_chk}{exp}{exp_chk}{opt}{opt_chk}");
     if check_digit(&comp) != Some(comp_chk) { return -6; }
     0
 }
