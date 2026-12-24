@@ -60,7 +60,12 @@ jobs:
           cd android_app
           chmod +x gradlew
           ls -la app/src/main/jniLibs/arm64-v8a
-          ./gradlew assembleDebug --no-daemon --console=plain --stacktrace || {
+          for attempt in 1 2 3 4 5; do
+            echo "=== Gradle attempt $attempt ==="
+            ./gradlew assembleDebug --no-daemon --console=plain --stacktrace && break
+            echo "Gradle failed, retrying in 30s..."
+            sleep 30
+          done || {
             echo "=== GRADLE/KOTLIN TAIL ==="
             find app/build -name "*.log" -o -name "*error*.txt" 2>/dev/null | head -n 5 | xargs -r tail -n 50
             exit 1
