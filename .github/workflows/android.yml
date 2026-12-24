@@ -27,8 +27,16 @@ jobs:
         run: |
           set -euo pipefail
           SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
-          NDK_BIN=$(find "$SDK_DIR/ndk" -path '*/toolchains/llvm/prebuilt/linux-x86_64/bin' -type d 2>/dev/null | sort -V | tail -n 1)
+          NDK_BIN=$(find "$SDK_DIR/ndk" -path '*/toolchains/llvm/prebuilt/linux-x86_64/bin' -type d 2>/dev/null | sort -V | tail -n 1 || true)
+
+          if [ -z "$NDK_BIN" ]; then
+            yes | sdkmanager --sdk_root="$SDK_DIR" "ndk;26.3.11579264" >/dev/null
+            NDK_BIN=$(find "$SDK_DIR/ndk" -path '*/toolchains/llvm/prebuilt/linux-x86_64/bin' -type d 2>/dev/null | sort -V | tail -n 1)
+          fi
+
           LINKER=$(ls "$NDK_BIN"/aarch64-linux-android*-clang 2>/dev/null | grep -v '\.cmd$' | sort -V | tail -n 1)
+          echo "NDK_BIN=$NDK_BIN"
+          echo "LINKER=$LINKER"
 
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$LINKER"
           export CC_aarch64_linux_android="$LINKER"
@@ -44,11 +52,7 @@ jobs:
 
           cd android_app
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --console=plain || {
-            echo "=== KOTLIN/GRADLE ERRORS ==="
-            grep -rnE "e: |error:|FAILURE:|Caused by:" app/build/ app/src/ 2>/dev/null | tail -n 40 || true
-            exit 1
-          }
+          ./gradlew assembleDebug --no-daemon --stacktrace
 
       - uses: actions/upload-artifact@v4
         with:
