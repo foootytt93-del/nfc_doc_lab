@@ -16,8 +16,6 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
-
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android
@@ -27,15 +25,20 @@ jobs:
         run: |
           set -euo pipefail
           SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
-          NDK_BIN=$(find "$SDK_DIR/ndk" -path '*/toolchains/llvm/prebuilt/linux-x86_64/bin' -type d 2>/dev/null | sort -V | tail -n 1 || true)
+          export ANDROID_HOME="$SDK_DIR"
+          export ANDROID_SDK_ROOT="$SDK_DIR"
+          test -d "$SDK_DIR"
 
+          NDK_BIN=$(find "$SDK_DIR/ndk" -path '*/toolchains/llvm/prebuilt/linux-x86_64/bin' -type d 2>/dev/null | sort -V | tail -n 1 || true)
           if [ -z "$NDK_BIN" ]; then
-            yes | sdkmanager --sdk_root="$SDK_DIR" "ndk;26.3.11579264" >/dev/null
+            SDKMANAGER=$(find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -V | tail -n 1 || true)
+            test -n "$SDKMANAGER"
+            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" "ndk;26.3.11579264" >/dev/null
             NDK_BIN=$(find "$SDK_DIR/ndk" -path '*/toolchains/llvm/prebuilt/linux-x86_64/bin' -type d 2>/dev/null | sort -V | tail -n 1)
           fi
 
           LINKER=$(ls "$NDK_BIN"/aarch64-linux-android*-clang 2>/dev/null | grep -v '\.cmd$' | sort -V | tail -n 1)
-          echo "NDK_BIN=$NDK_BIN"
+          echo "SDK_DIR=$SDK_DIR"
           echo "LINKER=$LINKER"
 
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$LINKER"
